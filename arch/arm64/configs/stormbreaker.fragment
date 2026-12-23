@@ -59,3 +59,18 @@ CONFIG_STORMBREAKER_IOSCHED_REASSERT=y
 # so runtime A/B switching via scaling_governor remains available.
 CONFIG_CPU_FREQ_GOV_REFLEX=y
 CONFIG_CPU_FREQ_DEFAULT_GOV_REFLEX=y
+
+#
+# Network: TCP BBRv3 + fq_codel default
+#
+# BBRv3 by Google (github.com/google/bbr branch bbr-v3-2026-09-16-01),
+# ported alongside BBRv1 so runtime A/B switching remains available via
+# sysctl net.ipv4.tcp_congestion_control={bbr3,bbr}. Per-socket state lives
+# in a dedicated kmem_cache behind an 8-byte pointer in icsk_ca_priv to keep
+# KMI CRCs intact.
+CONFIG_TCP_CONG_BBR3=y
+CONFIG_DEFAULT_BBR3=y
+CONFIG_DEFAULT_TCP_CONG="bbr3"
+
+CONFIG_NET_SCH_DEFAULT=y
+CONFIG_DEFAULT_FQ_CODEL=y
