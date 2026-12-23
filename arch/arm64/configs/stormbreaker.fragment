@@ -7,8 +7,10 @@
 # kernel_device_modules-6.6 configs are never edited directly, so upstream
 # LTS updates stay clean.
 #
-# Note: ThinLTO is selected at the Kleaf/Bazel level via --lto=thin in build.sh
-# (which sets CONFIG_LTO_CLANG_THIN=y and disables CONFIG_LTO_NONE).
+# Note: LTO mode is selected at the Kleaf/Bazel level via --lto=none in build.sh
+# (matching the OSS ROM's CONFIG_LTO_NONE=y + CONFIG_CFI_CLANG=y modules; mixing
+# a ThinLTO vmlinux with LTO=none vendor modules triggers runtime crashes and
+# breaks recovery boot on rodin).
 
 #
 # Identity

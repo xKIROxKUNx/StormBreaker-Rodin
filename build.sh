@@ -22,7 +22,7 @@ STOCK_BOOT="${STOCK_BOOT:-$DIST_DIR/boot-stock.img}"
 DEFAULT_MODULES_DIR="$(cd "$TREE_ROOT/.." && pwd -P)/OSS kernel/Dev/prebuilt-oss-ref/modules"
 MODULES_DIR="${MODULES_DIR:-$DEFAULT_MODULES_DIR}"
 
-LTO_MODE="thin"
+LTO_MODE="none"
 JOBS="8"
 VARIANT=""
 BUILD_FULL=0
@@ -38,7 +38,7 @@ usage() {
 	cat <<EOF
 Usage: $0 [options]
 
-  --lto=MODE         Kleaf LTO mode: thin (default), none, full, default
+  --lto=MODE         Kleaf LTO mode: none (default, matches OSS ROM modules), thin, full, default
   --jobs=N           Parallel Bazel & Kleaf make jobs (default: $JOBS)
   --full             Also build all external MTK modules + DTB/DTBO/UAPI dist
   --variant=NAME     Suffix appended to artifact names, version and banner
@@ -285,7 +285,9 @@ if [[ "$LTO_MODE" == "thin" ]]; then
 		|| die "--lto=thin was requested but CONFIG_LTO_CLANG_THIN is not enabled in Image"
 	ok "CONFIG_LTO_CLANG_THIN=y"
 elif [[ "$LTO_MODE" == "none" ]]; then
-	grep -q '^CONFIG_LTO_NONE=y' "$TMP_CFG" && ok "CONFIG_LTO_NONE=y" || warn "CONFIG_LTO_NONE not set"
+	grep -q '^CONFIG_LTO_NONE=y' "$TMP_CFG" \
+		|| die "--lto=none was requested but CONFIG_LTO_NONE is not enabled in Image"
+	ok "CONFIG_LTO_NONE=y"
 fi
 
 grep -q '^CONFIG_MODVERSIONS=y' "$TMP_CFG" \
@@ -375,7 +377,7 @@ if (( DO_ZIP )); then
 	rm -f "$stage"/.[!.]* 2>/dev/null || true
 	cp "$KERNEL_BIN_DIR/$payload" "$stage/$payload"
 
-	lto_label="ThinLTO"
+	lto_label="LTO=none"
 	case "$LTO_MODE" in
 		thin)    lto_label="ThinLTO" ;;
 		full)    lto_label="FullLTO" ;;
