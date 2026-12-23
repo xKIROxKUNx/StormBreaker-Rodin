@@ -908,3 +908,40 @@ struct cpufreq_governor *cpufreq_default_governor(void)
 #endif
 
 cpufreq_governor_init(schedutil_gov);
+
+/*************** Helpers for cpufreq governors (e.g. reflex) ***************/
+
+unsigned long cpufreq_get_capacity_ref_freq(struct cpufreq_policy *policy)
+{
+	return get_capacity_ref_freq(policy);
+}
+
+void cpufreq_get_effective_util(int cpu, unsigned long boost,
+				unsigned long *out_util,
+				unsigned long *out_bw_min,
+				unsigned long *out_bw_max)
+{
+	struct rq *rq = cpu_rq(cpu);
+	unsigned long max_cap = arch_scale_cpu_capacity(cpu);
+	unsigned long util = cpu_util_cfs_boost(cpu);
+	unsigned long min = cpu_bw_dl(rq);
+	unsigned long max = max_cap;
+
+	util = effective_cpu_util(cpu, util, FREQUENCY_UTIL, NULL);
+	util = max(util, boost);
+
+	if (uclamp_is_used()) {
+		min = max(min, uclamp_rq_get(rq, UCLAMP_MIN));
+		if (uclamp_rq_is_capped(rq))
+			max = uclamp_rq_get(rq, UCLAMP_MAX);
+	}
+
+	*out_bw_min = min;
+	*out_bw_max = max;
+	*out_util = clamp(map_util_perf(util), min, max);
+}
+
+bool cpufreq_cpu_dl_bw_exceeded(int cpu, unsigned long bw_min)
+{
+	return cpu_bw_dl(cpu_rq(cpu)) > bw_min;
+}
