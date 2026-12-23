@@ -30,3 +30,13 @@ CONFIG_LOCALVERSION="-StormBreaker-OSS-4k"
 #
 # xattr on tmpfs: prerequisite for SELinux/overlayfs flows on tmpfs.
 CONFIG_TMPFS_XATTR=y
+
+#
+# I/O scheduler: ADIOS 4.0.0-rc1 + boot re-assert
+#
+# Adaptive Deadline I/O Scheduler by Masahito Suzuki (firelzrd), backported
+# from Linux 6.12 to android15-6.6. Built-in (=y) since it uses private block
+# layer headers outside the KMI symbol list.
+CONFIG_MQ_IOSCHED_ADIOS=y
+CONFIG_MQ_IOSCHED_DEFAULT_ADIOS=y
+CONFIG_STORMBREAKER_IOSCHED_REASSERT=y

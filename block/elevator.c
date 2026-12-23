@@ -35,6 +35,10 @@
 #include <linux/hash.h>
 #include <linux/uaccess.h>
 #include <linux/pm_runtime.h>
+#ifdef CONFIG_STORMBREAKER_IOSCHED_REASSERT
+#include <linux/device.h>
+#include <linux/workqueue.h>
+#endif
 
 #include <trace/events/block.h>
 
@@ -572,6 +576,15 @@ static struct elevator_type *elevator_get_default(struct request_queue *q)
 	if (q->tag_set->flags & BLK_MQ_F_NO_SCHED_BY_DEFAULT)
 		return NULL;
 
+#ifdef CONFIG_MQ_IOSCHED_DEFAULT_ADIOS
+	if (!blk_queue_is_zoned(q)) {
+		struct elevator_type *e = elevator_find_get(q, "adios");
+
+		if (e)
+			return e;
+	}
+#endif
+
 	if (q->nr_hw_queues != 1 &&
 	    !blk_mq_is_shared_tags(q->tag_set->flags))
 		return NULL;
@@ -744,6 +757,65 @@ static int elevator_change(struct request_queue *q, const char *elevator_name)
 	elevator_put(e);
 	return ret;
 }
+
+#ifdef CONFIG_STORMBREAKER_IOSCHED_REASSERT
+/*
+ * Vendor init scripts on MT6899/rodin write "mq-deadline" on early boot and
+ * again on sys.boot_completed=1. Poll for a bounded window (~3 minutes) and
+ * re-assert ADIOS only on queues where mq-deadline is currently active,
+ * leaving "none" queues untouched and stopping permanently afterwards.
+ */
+#define SB_TARGET	"adios"
+#define SB_VENDOR	"mq-deadline"
+#define SB_INTERVAL	(15 * HZ)
+#define SB_MAX_TRIES	12
+
+static void stormbreaker_reassert_fn(struct work_struct *work);
+static DECLARE_DELAYED_WORK(stormbreaker_reassert, stormbreaker_reassert_fn);
+static int stormbreaker_tries;
+static bool stormbreaker_announced;
+
+static void stormbreaker_reassert_fn(struct work_struct *work)
+{
+	struct class_dev_iter iter;
+	struct device *dev;
+	bool switched = false;
+
+	class_dev_iter_init(&iter, &block_class, NULL, &disk_type);
+	while ((dev = class_dev_iter_next(&iter))) {
+		struct gendisk *disk = dev_to_disk(dev);
+		struct request_queue *q;
+
+		if (!disk)
+			continue;
+		q = disk->queue;
+		if (!q || !blk_queue_registered(q))
+			continue;
+
+		mutex_lock(&q->sysfs_lock);
+		if (q->elevator && elevator_match(q->elevator->type, SB_VENDOR) &&
+		    !elevator_change(q, SB_TARGET))
+			switched = true;
+		mutex_unlock(&q->sysfs_lock);
+	}
+	class_dev_iter_exit(&iter);
+
+	if (switched && !stormbreaker_announced) {
+		pr_info("StormBreaker-OSS: Switching I/O scheduler to ADIOS\n");
+		stormbreaker_announced = true;
+	}
+
+	if (++stormbreaker_tries < SB_MAX_TRIES)
+		schedule_delayed_work(&stormbreaker_reassert, SB_INTERVAL);
+}
+
+static int __init stormbreaker_reassert_init(void)
+{
+	schedule_delayed_work(&stormbreaker_reassert, SB_INTERVAL);
+	return 0;
+}
+late_initcall(stormbreaker_reassert_init);
+#endif /* CONFIG_STORMBREAKER_IOSCHED_REASSERT */
 
 ssize_t elv_iosched_store(struct request_queue *q, const char *buf,
 			  size_t count)
