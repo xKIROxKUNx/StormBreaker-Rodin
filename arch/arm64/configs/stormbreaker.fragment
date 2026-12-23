@@ -15,8 +15,8 @@
 #
 # Identity
 #
-# Keep the "-4k" page-size marker alongside the StormBreaker-OSS tag.
-CONFIG_LOCALVERSION="-StormBreaker-OSS-4k"
+# Clean release string: 6.6.x-StormBreaker-OSS (no -android15-8-g<sha> stamp).
+CONFIG_LOCALVERSION="-StormBreaker-OSS"
 # Disable the automatic git suffix ("+" / "-g<sha>") for clean release strings.
 # CONFIG_LOCALVERSION_AUTO is not set
 
