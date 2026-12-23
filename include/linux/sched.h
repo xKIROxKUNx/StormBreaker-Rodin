@@ -731,6 +731,32 @@ struct kmap_ctrl {
 #endif
 };
 
+#if defined(CONFIG_SCHED_BORE) && !defined(__GENKSYMS__)
+#define BORE_BC_TIMESTAMP_SHIFT 16
+
+struct bore_bc {
+	union {
+		struct {
+			u64		timestamp:	48;
+			u64		penalty:	16;
+		};
+		u64			value;
+	};
+};
+
+struct bore_ctx {
+	u64				burst_time;
+	u64				credit_sleep;
+	u16				prev_penalty;
+	u16				curr_penalty;
+	u16				penalty;
+	bool				stop_update;
+	bool				futex_waiting;
+	struct bore_bc			subtree;
+	struct bore_bc			group;
+};
+#endif /* CONFIG_SCHED_BORE && !__GENKSYMS__ */
+
 struct task_struct {
 #ifdef CONFIG_THREAD_INFO_IN_TASK
 	/*
@@ -1532,11 +1558,24 @@ struct task_struct {
 		unsigned	user_dumpable:1;
 		});
 
+#if defined(CONFIG_SCHED_BORE) && !defined(__GENKSYMS__)
+	union {
+		struct bore_ctx bore;
+		struct {
+			u64 android_kabi_reserved3;
+			u64 android_kabi_reserved4;
+			u64 android_kabi_reserved5;
+			u64 android_kabi_reserved6;
+			u64 android_kabi_reserved7;
+		};
+	};
+#else
 	ANDROID_KABI_RESERVE(3);
 	ANDROID_KABI_RESERVE(4);
 	ANDROID_KABI_RESERVE(5);
 	ANDROID_KABI_RESERVE(6);
 	ANDROID_KABI_RESERVE(7);
+#endif
 	ANDROID_KABI_RESERVE(8);
 
 #ifdef CONFIG_RV

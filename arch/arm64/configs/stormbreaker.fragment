@@ -32,6 +32,16 @@ CONFIG_LOCALVERSION="-StormBreaker-OSS-4k"
 CONFIG_TMPFS_XATTR=y
 
 #
+# CPU scheduler: BORE 7.0.6
+#
+# Burst-Oriented Response Enhancer 7.0.6 by Masahito Suzuki (firelzrd),
+# backported from Linux 6.12 to android15-6.6 with the full 40-byte
+# struct bore_ctx parked in task_struct ANDROID_KABI_RESERVE(3..7) so
+# task_struct size (4800 B) and KMI CRCs remain unchanged.
+CONFIG_SCHED_BORE=y
+CONFIG_MIN_BASE_SLICE_NS=2000000
+
+#
 # I/O scheduler: ADIOS 4.0.0-rc1 + boot re-assert
 #
 # Adaptive Deadline I/O Scheduler by Masahito Suzuki (firelzrd), backported
