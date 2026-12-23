@@ -2666,3 +2666,14 @@ pkg_zip(
     out = "test_mappings.zip",
     visibility = ["//visibility:public"],
 )
+
+exports_files(
+    glob(
+        [
+            "arch/arm64/configs/stormbreaker*.fragment",
+            "local/*.fragment",
+        ],
+        allow_empty = True,
+    ),
+    visibility = ["//visibility:public"],
+)

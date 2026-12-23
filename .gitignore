@@ -168,3 +168,10 @@ sphinx_*/
 
 # Rust analyzer configuration
 /rust-project.json
+
+# StormBreaker-OSS local build state & out-of-repo root overlays
+/local/
+/KernelSU/
+/KernelSU-Next/
+/drivers/kernelsu
+/dist/

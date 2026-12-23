@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+# StormBreaker-OSS -- configuration fragment applied via Kleaf
+# (--defconfig_fragment) on top of the rodin MGKI OSS configuration.
+#
+# Every line here is a deliberate choice. Upstream defconfigs and
+# kernel_device_modules-6.6 configs are never edited directly, so upstream
+# LTS updates stay clean.
+#
+# Note: ThinLTO is selected at the Kleaf/Bazel level via --lto=thin in build.sh
+# (which sets CONFIG_LTO_CLANG_THIN=y and disables CONFIG_LTO_NONE).
+
+#
+# Identity
+#
+# Keep the "-4k" page-size marker alongside the StormBreaker-OSS tag.
+CONFIG_LOCALVERSION="-StormBreaker-OSS-4k"
+# Disable the automatic git suffix ("+" / "-g<sha>") for clean release strings.
+# CONFIG_LOCALVERSION_AUTO is not set
+
+#
+# Loading the OSS ROM modules
+#
+# Allow loading prebuilt OSS modules compiled with matching KMI symbol CRCs
+# without matching the ephemeral build signing key.
+# CONFIG_MODULE_SIG_PROTECT is not set
+
+#
+# Filesystem
+#
+# xattr on tmpfs: prerequisite for SELinux/overlayfs flows on tmpfs.
+CONFIG_TMPFS_XATTR=y
