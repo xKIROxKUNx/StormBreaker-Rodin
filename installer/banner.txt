@@ -7,5 +7,5 @@
 
   Kernel: StormBreaker-OSS
   Platform: @PLATFORM@ (MT6899 / rodin)
-  Features: OSS GKI 6.6 | @LTO@
-  Credits: AOSP | rexprjkt & Eron-Evan (rodin OSS) | osm0sis (AK3 conventions)
+  Features: BORE 7.0.6 | Reflex 0.4.0 | ADIOS 4.0.0-rc1 | BBRv3 | @LTO@
+  Credits: Masahito Suzuki (firelzrd) | Google BBR | rexprjkt & Eron-Evan | osm0sis
