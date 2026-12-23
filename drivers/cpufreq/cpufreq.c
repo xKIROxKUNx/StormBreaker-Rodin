@@ -25,6 +25,11 @@
 #ifdef CONFIG_STORMBREAKER_CPUFREQ_REASSERT
 #include <linux/ktime.h>
 #endif
+#ifdef CONFIG_STORMBREAKER_CPUFREQ_GUARD
+#include <linux/atomic.h>
+#include <linux/cred.h>
+#include <linux/sched.h>
+#endif
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/pm_qos.h>
@@ -837,6 +842,38 @@ static ssize_t show_scaling_governor(struct cpufreq_policy *policy, char *buf)
 static cpumask_t sb_cpufreq_reasserted;
 #endif
 
+#ifdef CONFIG_STORMBREAKER_CPUFREQ_GUARD
+static bool sb_reflex_guard = true;
+module_param_named(reflex_guard, sb_reflex_guard, bool, 0644);
+
+static atomic_long_t sb_reflex_guard_hits = ATOMIC_LONG_INIT(0);
+
+static int sb_reflex_guard_hits_get(char *buffer, const struct kernel_param *kp)
+{
+	return scnprintf(buffer, 32, "%ld\n",
+			 atomic_long_read(&sb_reflex_guard_hits));
+}
+
+static const struct kernel_param_ops sb_reflex_guard_hits_ops = {
+	.get = sb_reflex_guard_hits_get,
+};
+module_param_cb(reflex_guard_hits, &sb_reflex_guard_hits_ops, NULL, 0444);
+
+static bool sb_is_xiaomi_settings_writer(void)
+{
+	char leader_comm[TASK_COMM_LEN];
+
+	if (uid_eq(current_euid(), GLOBAL_ROOT_UID))
+		return false;
+
+	if (!strcmp(current->comm, "xiaomi.settings"))
+		return true;
+
+	get_task_comm(leader_comm, current->group_leader);
+	return !strcmp(leader_comm, "xiaomi.settings");
+}
+#endif
+
 /*
  * store_scaling_governor - store policy for the specified CPU
  */
@@ -849,6 +886,16 @@ static ssize_t store_scaling_governor(struct cpufreq_policy *policy,
 	ret = sscanf(buf, "%15s", str_governor);
 	if (ret != 1)
 		return -EINVAL;
+
+#ifdef CONFIG_STORMBREAKER_CPUFREQ_GUARD
+	if (READ_ONCE(sb_reflex_guard) &&
+	    !strcmp(str_governor, "schedutil") &&
+	    sb_is_xiaomi_settings_writer()) {
+		atomic_long_inc(&sb_reflex_guard_hits);
+		pr_info_once("StormBreaker-OSS: Guarded CPUFreq governor against com.xiaomi.settings schedutil reset\n");
+		return count;
+	}
+#endif
 
 #ifdef CONFIG_STORMBREAKER_CPUFREQ_REASSERT
 	if (!strcmp(str_governor, "schedutil") &&

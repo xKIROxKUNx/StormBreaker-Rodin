@@ -252,6 +252,23 @@ config STORMBREAKER_CPUFREQ_REASSERT
 
 	  If unsure, say N.
 
+config STORMBREAKER_CPUFREQ_GUARD
+	bool "Guard CPUFreq governor against Xiaomi Parts schedutil resets"
+	depends on CPU_FREQ_GOV_REFLEX
+	default n
+	help
+	  On rodin OSS ROMs, com.xiaomi.settings (Xiaomi Parts) periodically
+	  writes "schedutil" to scaling_governor as a non-root system app,
+	  overriding Reflex or any other active governor every ~8 seconds.
+
+	  When enabled, silently absorbs "schedutil" writes originating from
+	  non-root com.xiaomi.settings threads while leaving root (UID 0),
+	  other callers, and all non-schedutil governor selections untouched.
+	  Can be toggled at runtime via /sys/module/cpufreq/parameters/reflex_guard
+	  and observed via /sys/module/cpufreq/parameters/reflex_guard_hits.
+
+	  If unsure, say N.
+
 comment "CPU frequency scaling drivers"
 
 config CPUFREQ_DT
