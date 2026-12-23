@@ -2603,7 +2603,11 @@ extern const_debug unsigned int sysctl_sched_migration_cost;
 
 #ifdef CONFIG_SCHED_BORE
 extern unsigned int sysctl_sched_min_base_slice;
+#ifndef __GENKSYMS__
 extern __read_mostly unsigned int sysctl_sched_base_slice;
+#else
+extern unsigned int sysctl_sched_base_slice;
+#endif
 #else /* !CONFIG_SCHED_BORE */
 extern unsigned int sysctl_sched_base_slice;
 #endif /* CONFIG_SCHED_BORE */
