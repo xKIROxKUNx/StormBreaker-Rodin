@@ -234,6 +234,24 @@ config CPU_FREQ_GOV_REFLEX
 	  that best trades latency against energy instead of waiting for
 	  PELT to ramp up.
 
+config STORMBREAKER_CPUFREQ_REASSERT
+	bool "Re-assert Reflex CPUFreq governor after vendor boot override"
+	depends on CPU_FREQ_DEFAULT_GOV_REFLEX
+	default n
+	help
+	  On MT6899/rodin OSS ROMs, vendor init scripts switch scaling_governor
+	  to "performance" during early boot and then write "schedutil" on
+	  sys.boot_completed=1, overriding the kernel's compiled-in Reflex
+	  default.
+
+	  When enabled, intercepts the one-shot boot-window write of
+	  "schedutil" (once per policy during the first 120 seconds of boot
+	  uptime) and redirects it to "reflex", preserving fast boot under
+	  "performance" and leaving manual runtime governor switching intact
+	  afterwards.
+
+	  If unsure, say N.
+
 comment "CPU frequency scaling drivers"
 
 config CPUFREQ_DT

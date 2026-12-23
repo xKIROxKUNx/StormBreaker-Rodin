@@ -22,6 +22,9 @@
 #include <linux/device.h>
 #include <linux/init.h>
 #include <linux/kernel_stat.h>
+#ifdef CONFIG_STORMBREAKER_CPUFREQ_REASSERT
+#include <linux/ktime.h>
+#endif
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/pm_qos.h>
@@ -828,6 +831,12 @@ static ssize_t show_scaling_governor(struct cpufreq_policy *policy, char *buf)
 	return -EINVAL;
 }
 
+#ifdef CONFIG_STORMBREAKER_CPUFREQ_REASSERT
+#define SB_CPUFREQ_BOOT_WINDOW_SECS	120
+
+static cpumask_t sb_cpufreq_reasserted;
+#endif
+
 /*
  * store_scaling_governor - store policy for the specified CPU
  */
@@ -840,6 +849,15 @@ static ssize_t store_scaling_governor(struct cpufreq_policy *policy,
 	ret = sscanf(buf, "%15s", str_governor);
 	if (ret != 1)
 		return -EINVAL;
+
+#ifdef CONFIG_STORMBREAKER_CPUFREQ_REASSERT
+	if (!strcmp(str_governor, "schedutil") &&
+	    ktime_get_boottime_seconds() < SB_CPUFREQ_BOOT_WINDOW_SECS &&
+	    !cpumask_test_and_set_cpu(policy->cpu, &sb_cpufreq_reasserted)) {
+		strscpy(str_governor, "reflex", sizeof(str_governor));
+		pr_info_once("StormBreaker-OSS: Re-asserted Reflex CPUFreq governor after vendor boot override\n");
+	}
+#endif
 
 	if (cpufreq_driver->setpolicy) {
 		unsigned int new_pol;
