@@ -80,8 +80,10 @@
 /* s*(p * lambda) is tabulated at this many evenly spaced p */
 #define RFX_FLOOR_N		65
 /* latency_weight: lambda, per mille of lambda_max */
-#define RFX_LATENCY_WEIGHT_DEF	1000
-#define RFX_LATENCY_WEIGHT_LIM	100000
+#define RFX_LATENCY_WEIGHT_DEF		600
+#define RFX_LATENCY_WEIGHT_LITTLE_DEF	900
+#define RFX_LATENCY_WEIGHT_LITTLE_KHZ	2400000
+#define RFX_LATENCY_WEIGHT_LIM		100000
 
 struct rfx_tunables {
 	struct gov_attr_set	attr_set;
@@ -939,6 +941,23 @@ static void rfx_clear_global_tunables(void)
 		rfx_global_tunables = NULL;
 }
 
+static unsigned int rfx_default_latency_weight(struct cpufreq_policy *policy)
+{
+	/*
+	 * Efficiency clusters (lower Fmax, flatter V/F curve) need a higher
+	 * latency_weight to stay above their efficiency cliff, whereas
+	 * big/prime clusters (higher Fmax, steep V/F knee near top OPPs)
+	 * save power on short wakeups without hurting sustained throughput.
+	 * Use cpuinfo.max_freq rather than arch_scale_cpu_capacity(), which
+	 * is not normalized until the last cpufreq policy comes online.
+	 */
+	if (policy->cpuinfo.max_freq &&
+	    policy->cpuinfo.max_freq <= RFX_LATENCY_WEIGHT_LITTLE_KHZ)
+		return RFX_LATENCY_WEIGHT_LITTLE_DEF;
+
+	return RFX_LATENCY_WEIGHT_DEF;
+}
+
 static int rfx_init(struct cpufreq_policy *policy)
 {
 	struct rfx_policy *rfx_pol;
@@ -989,7 +1008,7 @@ static int rfx_init(struct cpufreq_policy *policy)
 
 	/* Default tunable values */
 	tunables->rate_limit_us = cpufreq_policy_transition_delay_us(policy);
-	tunables->latency_weight = RFX_LATENCY_WEIGHT_DEF;
+	tunables->latency_weight = rfx_default_latency_weight(policy);
 
 	policy->governor_data = rfx_pol;
 	rfx_pol->tunables = tunables;
