@@ -313,6 +313,12 @@ if grep -q '^CONFIG_TCP_CONG_BBR3=y' "$TMP_CFG"; then
 	ok "congestion control: BBRv3 present ($BBR3_SYMS bbr3 strings)"
 fi
 
+if grep -q '^CONFIG_ZSTD_COMPRESS=y' "$TMP_CFG"; then
+	ZSTD_157="$(strings -a "$KERNEL_BIN_DIR/Image" | grep -cx '1\.5\.7' || true)"
+	(( ZSTD_157 > 0 )) || die "CONFIG_ZSTD_COMPRESS=y but Zstd 1.5.7 version string missing in Image"
+	ok "compression: Zstd 1.5.7 present"
+fi
+
 for sym in CONFIG_SCHED_BORE CONFIG_CPU_FREQ_GOV_REFLEX CONFIG_STORMBREAKER_CPUFREQ_REASSERT \
            CONFIG_STORMBREAKER_CPUFREQ_GUARD CONFIG_MQ_IOSCHED_ADIOS \
            CONFIG_STORMBREAKER_IOSCHED_REASSERT CONFIG_DEFAULT_FQ_CODEL; do

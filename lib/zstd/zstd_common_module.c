@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0+ OR BSD-3-Clause
 /*
- * Copyright (c) Facebook, Inc.
+ * Copyright (c) Meta Platforms, Inc. and affiliates.
  * All rights reserved.
  *
  * This source code is licensed under both the BSD-style license (found in the
@@ -11,9 +11,47 @@
 
 #include <linux/module.h>
 
+#define ZSTD_DEPS_NEED_MALLOC
+#include "common/zstd_deps.h"
 #include "common/huf.h"
 #include "common/fse.h"
 #include "common/zstd_internal.h"
+
+/*
+ * Upstream 1.5.7 moved ZSTD_custom{Malloc,Calloc,Free} to static inlines in
+ * common/allocations.h; keep out-of-line exports here for android15-8 KMI parity.
+ */
+void *ZSTD_customMalloc(size_t size, ZSTD_customMem customMem);
+void *ZSTD_customCalloc(size_t size, ZSTD_customMem customMem);
+void ZSTD_customFree(void *ptr, ZSTD_customMem customMem);
+
+void *ZSTD_customMalloc(size_t size, ZSTD_customMem customMem)
+{
+	if (customMem.customAlloc)
+		return customMem.customAlloc(customMem.opaque, size);
+	return ZSTD_malloc(size);
+}
+
+void *ZSTD_customCalloc(size_t size, ZSTD_customMem customMem)
+{
+	if (customMem.customAlloc) {
+		void *const ptr = customMem.customAlloc(customMem.opaque, size);
+
+		ZSTD_memset(ptr, 0, size);
+		return ptr;
+	}
+	return ZSTD_calloc(1, size);
+}
+
+void ZSTD_customFree(void *ptr, ZSTD_customMem customMem)
+{
+	if (ptr != NULL) {
+		if (customMem.customFree)
+			customMem.customFree(customMem.opaque, ptr);
+		else
+			ZSTD_free(ptr);
+	}
+}
 
 // Export symbols shared by compress and decompress into a common module
 
