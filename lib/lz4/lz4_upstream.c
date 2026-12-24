@@ -1,131 +1,265 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * Kernel freestanding compilation unit for verbatim upstream LZ4 (v1.11.1).
+ * Linux kernel LZ4 compression & decompression backed directly by verbatim
+ * upstream LZ4 v1.11.1 in a single translation unit.
  *
- * Exposes only private __lz4_up_* entry points so the public kernel API and
- * android15-8 KMI exports remain cleanly isolated in lz4_compress.c and
- * lz4_decompress.c.
+ * Exporting the kernel API directly from the upstream TU eliminates all
+ * cross-TU wrapper hops and extra PAC frames under CONFIG_LTO_NONE=y, while
+ * keeping android15-8 KMI symbol CRCs 100% identical via __GENKSYMS__.
  */
+
+#ifdef __GENKSYMS__
+
+#include <linux/export.h>
+#include <linux/lz4.h>
+
+#if IS_ENABLED(CONFIG_LZ4_COMPRESS)
+EXPORT_SYMBOL(LZ4_compress_fast);
+EXPORT_SYMBOL(LZ4_compress_default);
+EXPORT_SYMBOL(LZ4_compress_destSize);
+EXPORT_SYMBOL(LZ4_loadDict);
+EXPORT_SYMBOL(LZ4_saveDict);
+EXPORT_SYMBOL(LZ4_compress_fast_continue);
+#endif
+
+#if IS_ENABLED(CONFIG_LZ4_DECOMPRESS)
+EXPORT_SYMBOL(LZ4_decompress_safe);
+EXPORT_SYMBOL(LZ4_decompress_safe_partial);
+EXPORT_SYMBOL(LZ4_decompress_fast);
+EXPORT_SYMBOL(LZ4_setStreamDecode);
+EXPORT_SYMBOL(LZ4_decompress_safe_continue);
+EXPORT_SYMBOL(LZ4_decompress_fast_continue);
+EXPORT_SYMBOL(LZ4_decompress_safe_usingDict);
+EXPORT_SYMBOL(LZ4_decompress_fast_usingDict);
+#endif
+
+#else /* !__GENKSYMS__ */
 
 #include <linux/build_bug.h>
 #include <linux/compiler.h>
 #include <linux/string.h>
 #include <linux/types.h>
 
-#include "lz4_upstream_internal.h"
-
 #define LZ4_FREESTANDING 1
 #define LZ4_DISABLE_DEPRECATE_WARNINGS 1
 #define LZ4_STATIC_LINKING_ONLY
 #define LZ4_PUBLISH_STATIC_FUNCTIONS 1
-#define LZ4LIB_VISIBILITY static __maybe_unused
+#define LZ4LIB_VISIBILITY  static __maybe_unused
 #define LZ4_FORCE_INLINE   static __always_inline
 #define LZ4_FORCE_NOINLINE static noinline
 
-#define LZ4_memcpy(dst, src, size) __builtin_memcpy((dst), (src), (size))
+#define LZ4_memcpy(dst, src, size)  __builtin_memcpy((dst), (src), (size))
 #define LZ4_memmove(dst, src, size) __builtin_memmove((dst), (src), (size))
-#define LZ4_memset(dst, val, size) __builtin_memset((dst), (val), (size))
+#define LZ4_memset(dst, val, size)  __builtin_memset((dst), (val), (size))
+
+/*
+ * Namespace upstream symbols that share names with the exported Linux kernel
+ * API so the kernel entry points can live in this same TU with zero wrapper
+ * overhead.
+ */
+#define LZ4_compress_fast             __up_LZ4_compress_fast
+#define LZ4_compress_default          __up_LZ4_compress_default
+#define LZ4_compress_destSize         __up_LZ4_compress_destSize
+#define LZ4_resetStream               __up_LZ4_resetStream
+#define LZ4_loadDict                  __up_LZ4_loadDict
+#define LZ4_saveDict                  __up_LZ4_saveDict
+#define LZ4_compress_fast_continue    __up_LZ4_compress_fast_continue
+#define LZ4_decompress_safe           __up_LZ4_decompress_safe
+#define LZ4_decompress_safe_partial   __up_LZ4_decompress_safe_partial
+#define LZ4_decompress_fast           __up_LZ4_decompress_fast
+#define LZ4_setStreamDecode           __up_LZ4_setStreamDecode
+#define LZ4_decompress_safe_continue  __up_LZ4_decompress_safe_continue
+#define LZ4_decompress_fast_continue  __up_LZ4_decompress_fast_continue
+#define LZ4_decompress_safe_usingDict __up_LZ4_decompress_safe_usingDict
+#define LZ4_decompress_fast_usingDict __up_LZ4_decompress_fast_usingDict
 
 #include "upstream/lz4.c"
+
+#undef LZ4_compress_fast
+#undef LZ4_compress_default
+#undef LZ4_compress_destSize
+#undef LZ4_resetStream
+#undef LZ4_loadDict
+#undef LZ4_saveDict
+#undef LZ4_compress_fast_continue
+#undef LZ4_decompress_safe
+#undef LZ4_decompress_safe_partial
+#undef LZ4_decompress_fast
+#undef LZ4_setStreamDecode
+#undef LZ4_decompress_safe_continue
+#undef LZ4_decompress_fast_continue
+#undef LZ4_decompress_safe_usingDict
+#undef LZ4_decompress_fast_usingDict
+
+#undef KB
+#undef MB
+#undef GB
+#undef MIN
+#undef MAX
+#include <linux/export.h>
+#include <linux/module.h>
 
 /* Keep version string in .rodata for build QA verification. */
 const char __used __lz4_upstream_version[] = "LZ4-" LZ4_VERSION_STRING;
 
-int __lz4_up_compress_fast_extState(void *state, const char *src, char *dst,
-				    int srcSize, int dstCapacity,
-				    int acceleration)
+#if IS_ENABLED(CONFIG_LZ4_COMPRESS)
+
+int LZ4_compress_fast(const char *source, char *dest, int inputSize,
+		      int maxOutputSize, int acceleration, void *wrkmem)
 {
+	LZ4_stream_t *const s = LZ4_initStream(wrkmem, sizeof(LZ4_stream_t));
+
 	BUILD_BUG_ON(sizeof(LZ4_stream_t) != 16416);
-	return LZ4_compress_fast_extState(state, src, dst, srcSize,
-					  dstCapacity, acceleration);
-}
+	if (unlikely(!s))
+		return 0;
 
-int __lz4_up_compress_destSize_extState(void *state, const char *src, char *dst,
-					int *srcSizePtr, int targetDstSize,
-					int acceleration)
+	acceleration = LZ4_clampAcceleration(acceleration);
+	if (maxOutputSize >= LZ4_COMPRESSBOUND(inputSize))
+		return LZ4_compress_fastReset_generic(&s->internal_donotuse,
+						      source, dest, inputSize,
+						      0, notLimited,
+						      acceleration);
+	return LZ4_compress_fastReset_generic(&s->internal_donotuse,
+					      source, dest, inputSize,
+					      maxOutputSize, limitedOutput,
+					      acceleration);
+}
+EXPORT_SYMBOL(LZ4_compress_fast);
+
+int LZ4_compress_default(const char *source, char *dest, int inputSize,
+			 int maxOutputSize, void *wrkmem)
 {
-	return LZ4_compress_destSize_extState(state, src, dst, srcSizePtr,
-					      targetDstSize, acceleration);
-}
+	LZ4_stream_t *const s = LZ4_initStream(wrkmem, sizeof(LZ4_stream_t));
 
-void __lz4_up_resetStream(void *streamPtr, size_t size)
+	if (unlikely(!s))
+		return 0;
+
+	if (maxOutputSize >= LZ4_COMPRESSBOUND(inputSize))
+		return LZ4_compress_fastReset_generic(&s->internal_donotuse,
+						      source, dest, inputSize,
+						      0, notLimited,
+						      LZ4_ACCELERATION_DEFAULT);
+	return LZ4_compress_fastReset_generic(&s->internal_donotuse,
+					      source, dest, inputSize,
+					      maxOutputSize, limitedOutput,
+					      LZ4_ACCELERATION_DEFAULT);
+}
+EXPORT_SYMBOL(LZ4_compress_default);
+
+int LZ4_compress_destSize(const char *source, char *dest, int *sourceSizePtr,
+			  int targetDestSize, void *wrkmem)
 {
-	LZ4_initStream(streamPtr, size);
+	return LZ4_compress_destSize_extState(wrkmem, source, dest,
+					      sourceSizePtr, targetDestSize,
+					      LZ4_ACCELERATION_DEFAULT);
 }
+EXPORT_SYMBOL(LZ4_compress_destSize);
 
-int __lz4_up_loadDict(void *streamPtr, const char *dictionary, int dictSize)
+void LZ4_resetStream(LZ4_stream_t *LZ4_stream)
 {
-	return LZ4_loadDict((LZ4_stream_t *)streamPtr, dictionary, dictSize);
+	LZ4_initStream(LZ4_stream, sizeof(*LZ4_stream));
 }
 
-int __lz4_up_saveDict(void *streamPtr, char *safeBuffer, int dictSize)
+int LZ4_loadDict(LZ4_stream_t *LZ4_dict, const char *dictionary, int dictSize)
 {
-	return LZ4_saveDict((LZ4_stream_t *)streamPtr, safeBuffer, dictSize);
+	return __up_LZ4_loadDict(LZ4_dict, dictionary, dictSize);
 }
+EXPORT_SYMBOL(LZ4_loadDict);
 
-int __lz4_up_compress_fast_continue(void *streamPtr, const char *src, char *dst,
-				    int srcSize, int maxDstSize,
-				    int acceleration)
+int LZ4_saveDict(LZ4_stream_t *LZ4_dict, char *safeBuffer, int dictSize)
 {
-	return LZ4_compress_fast_continue((LZ4_stream_t *)streamPtr, src, dst,
-					  srcSize, maxDstSize, acceleration);
+	return __up_LZ4_saveDict(LZ4_dict, safeBuffer, dictSize);
 }
+EXPORT_SYMBOL(LZ4_saveDict);
 
-int __lz4_up_decompress_safe(const char *src, char *dst, int compressedSize,
-			     int dstCapacity)
+int LZ4_compress_fast_continue(LZ4_stream_t *LZ4_stream, const char *source,
+			       char *dest, int inputSize, int maxOutputSize,
+			       int acceleration)
+{
+	return __up_LZ4_compress_fast_continue(LZ4_stream, source, dest,
+					       inputSize, maxOutputSize,
+					       acceleration);
+}
+EXPORT_SYMBOL(LZ4_compress_fast_continue);
+
+#endif /* CONFIG_LZ4_COMPRESS */
+
+#if IS_ENABLED(CONFIG_LZ4_DECOMPRESS)
+
+int LZ4_decompress_safe(const char *source, char *dest, int compressedSize,
+			int maxDecompressedSize)
 {
 	BUILD_BUG_ON(sizeof(LZ4_streamDecode_t) != 32);
-	return LZ4_decompress_safe(src, dst, compressedSize, dstCapacity);
+	return LZ4_decompress_generic(source, dest, compressedSize,
+				      maxDecompressedSize, decode_full_block,
+				      noDict, (BYTE *)dest, NULL, 0);
 }
+EXPORT_SYMBOL(LZ4_decompress_safe);
 
-int __lz4_up_decompress_safe_partial(const char *src, char *dst,
-				     int compressedSize, int targetOutputSize,
-				     int dstCapacity)
+int LZ4_decompress_safe_partial(const char *src, char *dst, int compressedSize,
+				int targetOutputSize, int dstCapacity)
 {
-	return LZ4_decompress_safe_partial(src, dst, compressedSize,
-					   targetOutputSize, dstCapacity);
+	dstCapacity = MIN(targetOutputSize, dstCapacity);
+	return LZ4_decompress_generic(src, dst, compressedSize, dstCapacity,
+				      partial_decode, noDict, (BYTE *)dst,
+				      NULL, 0);
 }
+EXPORT_SYMBOL(LZ4_decompress_safe_partial);
 
-int __lz4_up_decompress_fast(const char *src, char *dst, int originalSize)
+int LZ4_decompress_fast(const char *source, char *dest, int originalSize)
 {
-	return LZ4_decompress_fast(src, dst, originalSize);
+	return LZ4_decompress_unsafe_generic((const BYTE *)source, (BYTE *)dest,
+					     originalSize, 0, NULL, 0);
 }
+EXPORT_SYMBOL(LZ4_decompress_fast);
 
-int __lz4_up_setStreamDecode(void *streamDecode, const char *dictionary,
-			     int dictSize)
+int LZ4_setStreamDecode(LZ4_streamDecode_t *LZ4_streamDecode,
+			const char *dictionary, int dictSize)
 {
-	return LZ4_setStreamDecode((LZ4_streamDecode_t *)streamDecode,
-				   dictionary, dictSize);
+	return __up_LZ4_setStreamDecode(LZ4_streamDecode, dictionary, dictSize);
 }
+EXPORT_SYMBOL(LZ4_setStreamDecode);
 
-int __lz4_up_decompress_safe_continue(void *streamDecode, const char *src,
-				      char *dst, int compressedSize,
-				      int dstCapacity)
+int LZ4_decompress_safe_continue(LZ4_streamDecode_t *LZ4_streamDecode,
+				 const char *source, char *dest,
+				 int compressedSize, int maxOutputSize)
 {
-	return LZ4_decompress_safe_continue((LZ4_streamDecode_t *)streamDecode,
-					    src, dst, compressedSize,
-					    dstCapacity);
+	return __up_LZ4_decompress_safe_continue(LZ4_streamDecode, source, dest,
+						 compressedSize, maxOutputSize);
 }
+EXPORT_SYMBOL(LZ4_decompress_safe_continue);
 
-int __lz4_up_decompress_fast_continue(void *streamDecode, const char *src,
-				      char *dst, int originalSize)
+int LZ4_decompress_fast_continue(LZ4_streamDecode_t *LZ4_streamDecode,
+				 const char *source, char *dest,
+				 int originalSize)
 {
-	return LZ4_decompress_fast_continue((LZ4_streamDecode_t *)streamDecode,
-					    src, dst, originalSize);
+	return __up_LZ4_decompress_fast_continue(LZ4_streamDecode, source, dest,
+						 originalSize);
 }
+EXPORT_SYMBOL(LZ4_decompress_fast_continue);
 
-int __lz4_up_decompress_safe_usingDict(const char *src, char *dst,
-				       int compressedSize, int dstCapacity,
-				       const char *dictStart, int dictSize)
+int LZ4_decompress_safe_usingDict(const char *source, char *dest,
+				  int compressedSize, int maxOutputSize,
+				  const char *dictStart, int dictSize)
 {
-	return LZ4_decompress_safe_usingDict(src, dst, compressedSize,
-					     dstCapacity, dictStart, dictSize);
+	return __up_LZ4_decompress_safe_usingDict(source, dest, compressedSize,
+						  maxOutputSize, dictStart,
+						  dictSize);
 }
+EXPORT_SYMBOL(LZ4_decompress_safe_usingDict);
 
-int __lz4_up_decompress_fast_usingDict(const char *src, char *dst,
-				       int originalSize, const char *dictStart,
-				       int dictSize)
+int LZ4_decompress_fast_usingDict(const char *source, char *dest,
+				  int originalSize, const char *dictStart,
+				  int dictSize)
 {
-	return LZ4_decompress_fast_usingDict(src, dst, originalSize,
-					     dictStart, dictSize);
+	return __up_LZ4_decompress_fast_usingDict(source, dest, originalSize,
+						  dictStart, dictSize);
 }
+EXPORT_SYMBOL(LZ4_decompress_fast_usingDict);
+
+#endif /* CONFIG_LZ4_DECOMPRESS */
+
+MODULE_LICENSE("Dual BSD/GPL");
+MODULE_DESCRIPTION("LZ4 compressor/decompressor (upstream v1.11.1)");
+
+#endif /* !__GENKSYMS__ */
