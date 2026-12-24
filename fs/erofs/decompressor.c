@@ -9,7 +9,7 @@
 #include <trace/hooks/lz4_decompress.h>
 
 #ifndef LZ4_DECOMPRESS_INPLACE_MARGIN
-#define LZ4_DECOMPRESS_INPLACE_MARGIN(srcsize)  (((srcsize) >> 8) + 32)
+#define LZ4_DECOMPRESS_INPLACE_MARGIN(srcsize)  (((srcsize) >> 8) + 65)
 #endif
 
 struct z_erofs_lz4_decompress_ctx {

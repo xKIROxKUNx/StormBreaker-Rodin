@@ -319,6 +319,12 @@ if grep -q '^CONFIG_ZSTD_COMPRESS=y' "$TMP_CFG"; then
 	ok "compression: Zstd 1.5.7 present"
 fi
 
+if grep -q '^CONFIG_LZ4_DECOMPRESS=y' "$TMP_CFG"; then
+	LZ4_111="$(strings -a "$KERNEL_BIN_DIR/Image" | grep -cx 'LZ4-1\.11\.1' || true)"
+	(( LZ4_111 > 0 )) || die "CONFIG_LZ4_DECOMPRESS=y but LZ4-1.11.1 version string missing in Image"
+	ok "compression: LZ4 1.11.1 present"
+fi
+
 for sym in CONFIG_SCHED_BORE CONFIG_CPU_FREQ_GOV_REFLEX CONFIG_STORMBREAKER_CPUFREQ_REASSERT \
            CONFIG_STORMBREAKER_CPUFREQ_GUARD CONFIG_MQ_IOSCHED_ADIOS \
            CONFIG_STORMBREAKER_IOSCHED_REASSERT CONFIG_DEFAULT_FQ_CODEL; do

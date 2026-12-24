@@ -85,8 +85,27 @@
 #define LZ4_STREAMSIZE_U64 ((1 << (LZ4_MEMORY_USAGE - 3)) + 4)
 #define LZ4_STREAMSIZE	(LZ4_STREAMSIZE_U64 * sizeof(unsigned long long))
 
+/*
+ * Upstream LZ4 v1.11.1 uses a 262200-byte LZ4_streamHC_t (up from 262192)
+ * and a 327784-byte extended workspace (LZ4_STREAMHC_EXTSIZE) for levels >= 10.
+ * Keep the original 262192 value visible to genksyms for android15-8 KMI parity.
+ */
+#ifdef __GENKSYMS__
 #define LZ4_STREAMHCSIZE        262192
-#define LZ4_STREAMHCSIZE_SIZET (262192 / sizeof(size_t))
+#else
+#define LZ4_STREAMHCSIZE        262200
+#endif
+#define LZ4_STREAMHCSIZE_SIZET (LZ4_STREAMHCSIZE / sizeof(size_t))
+#define LZ4_STREAMHC_EXTSIZE    327784
+
+/*
+ * Safe margin for in-place decompression (e.g. EROFS).
+ * Upstream LZ4 v1.11.1 enables LZ4_FAST_DEC_LOOP + LZ4_WILDCOPY64 on arm64/x86_64,
+ * which can copy in 64-byte strides (FASTLOOP_SAFE_DISTANCE = 64). Widen the
+ * margin from (((srcsize) >> 8) + 32) (48 B for 4K) to (((srcsize) >> 8) + 65)
+ * (81 B for 4K) so overlapping in-place decompression never overwrites unread input.
+ */
+#define LZ4_DECOMPRESS_INPLACE_MARGIN(srcsize) (((srcsize) >> 8) + 65)
 
 #define LZ4_STREAMDECODESIZE_U64	4
 #define LZ4_STREAMDECODESIZE		 (LZ4_STREAMDECODESIZE_U64 * \
@@ -154,7 +173,7 @@ typedef union {
  *	SIZE OF STATE
  **************************************************************************/
 #define LZ4_MEM_COMPRESS	LZ4_STREAMSIZE
-#define LZ4HC_MEM_COMPRESS	LZ4_STREAMHCSIZE
+#define LZ4HC_MEM_COMPRESS	LZ4_STREAMHC_EXTSIZE
 
 /*-************************************************************************
  *	Compression Functions
