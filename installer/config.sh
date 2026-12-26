@@ -3,9 +3,9 @@
 #
 # Everything project-specific lives here.
 #
-# Adapting this installer to another kernel should mean: edit this file,
-# replace banner.txt, drop in your kernel image. Nothing under modules/ or in
-# flasher.sh should need touching.
+# Adapting this installer to another kernel should mean: edit this file and
+# drop in your kernel image. Nothing under modules/ or in flasher.sh should
+# need touching.
 
 # --- identity ----------------------------------------------------------------
 KERNEL_NAME="StormBreaker-OSS"

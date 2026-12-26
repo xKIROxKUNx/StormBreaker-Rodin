@@ -60,11 +60,11 @@ if [ -z "$ZIP_ROOT" ] || [ ! -f "$ZIP_ROOT/flasher.sh" ]; then
     fi
 
     if [ -z "$UNZIP_BIN" ] || [ ! -f "$ZIPFILE" ]; then
-        echo "ui_print XX [ERROR] Cannot extract the package: no unzip tool found."
+        echo "ui_print [ERROR] Cannot extract package: unzip tool not found."
         exit 1
     fi
     if ! $UNZIP_BIN "$ZIPFILE" -d "$WORKDIR"; then
-        echo "ui_print XX [ERROR] Extracting $ZIPFILE failed."
+        echo "ui_print [ERROR] Failed to extract package."
         exit 1
     fi
 

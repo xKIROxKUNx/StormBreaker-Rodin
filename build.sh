@@ -41,7 +41,7 @@ Usage: $0 [options]
   --lto=MODE         Kleaf LTO mode: none (default, matches OSS ROM modules), thin, full, default
   --jobs=N           Parallel Bazel & Kleaf make jobs (default: $JOBS)
   --full             Also build all external MTK modules + DTB/DTBO/UAPI dist
-  --variant=NAME     Suffix appended to artifact names, version and banner
+  --variant=NAME     Suffix appended to artifact names and version
   --fragment=PATH    Config fragment relative to kernel-6.6 (repeatable;
                      default: $DEFAULT_FRAGMENT)
   --all              Empty dist/ once, then build every variant in VARIANTS_ALL
@@ -390,20 +390,10 @@ if (( DO_ZIP )); then
 	rm -f "$stage"/.[!.]* 2>/dev/null || true
 	cp "$KERNEL_BIN_DIR/$payload" "$stage/$payload"
 
-	lto_label="LTO=none"
-	case "$LTO_MODE" in
-		thin)    lto_label="ThinLTO" ;;
-		full)    lto_label="FullLTO" ;;
-		none)    lto_label="LTO=none" ;;
-		default) lto_label="LTO=default" ;;
-	esac
-	sed -i "s|@PLATFORM@|${BASE_VERSION}|g; s|@LTO@|${lto_label}|g" "$stage/banner.txt"
-
 	printf '%s\n%s\n' "$KERNEL_RELEASE${VARIANT:+ ($VARIANT)}" \
 		"$(date '+%Y-%m-%d %H:%M')" > "$stage/version"
 
 	if [[ -n "$VARIANT" ]]; then
-		sed -i "s/^\(  Features: .*\)$/\1 | $VARIANT/" "$stage/banner.txt"
 		sed -i "s/^kernel\.string=\(.*\)$/kernel.string=\1-$VARIANT/" "$stage/anykernel.sh"
 	fi
 
