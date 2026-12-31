@@ -32,6 +32,29 @@ CONFIG_LOCALVERSION="-StormBreaker-OSS"
 #
 # xattr on tmpfs: prerequisite for SELinux/overlayfs flows on tmpfs.
 CONFIG_TMPFS_XATTR=y
+# Native NTFS read/write support for USB-OTG storage (with Win10/11 LZX/XPRESS).
+CONFIG_NTFS3_FS=y
+CONFIG_NTFS3_LZX_XPRESS=y
+# SquashFS read-only compressed images (e.g. .rsna app packages) using Zstd/LZ4.
+CONFIG_SQUASHFS=y
+CONFIG_SQUASHFS_XATTR=y
+CONFIG_SQUASHFS_ZSTD=y
+CONFIG_SQUASHFS_LZ4=y
+
+#
+# Sandboxing & Linux Compatibility (.rsna apps / /data/arch chroot)
+#
+# KMI-safe subset only:
+# - Landlock LSM (ABI v4, already listed in CONFIG_LSM) has zero struct changes.
+# - PID_NS, POSIX_MQUEUE and IPC_NS preserve pid_namespace/ipc_namespace/nsproxy
+#   layouts untouched (all fields are unconditional in 6.6).
+# - CGROUP_PIDS and SYSVIPC are intentionally omitted: CGROUP_PIDS changes
+#   CGROUP_SUBSYS_COUNT (breaking css_set/cgroup CRCs imported by scheduler.ko
+#   and cpuqos_v3.ko), and SYSVIPC grows task_struct by 24 bytes (4800 -> 4824).
+CONFIG_SECURITY_LANDLOCK=y
+CONFIG_PID_NS=y
+CONFIG_POSIX_MQUEUE=y
+CONFIG_IPC_NS=y
 
 #
 # CPU scheduler: BORE 7.0.6
